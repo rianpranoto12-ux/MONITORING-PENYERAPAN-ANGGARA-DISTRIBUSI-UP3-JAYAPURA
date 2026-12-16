@@ -1,6 +1,6 @@
-# Dashboard Penyerapan Anggaran Distribusi UP3 Jayapura
+# Dashboard Penyerapan Anggaran Distribusi UP3 Jayapura — v3
 
-Data awal: 15 Desember 2026, 19.00 WIT. 58 tagihan; Rp15.942.194.613; lunas Rp3.006.916.680. Nilai sesudah PPN. Tidak ada pagu dalam sumber, sehingga persentase adalah pembayaran lunas / nilai tagihan, bukan penyerapan terhadap pagu.
+Sumber Template_Import_Kosong.csv.xlsx: 61 tagihan, total Rp17.002.595.645, lunas Rp3.006.916.680. Waktu rekap tidak tercantum pada file; atur waktu laporan yang benar.
 
 ## Pilihan 1 — GitHub Pages
 1. Buat repository GitHub privat/public sesuai kebijakan data Anda. Upload seluruh isi folder ini ke root repository.
@@ -23,30 +23,24 @@ Gunakan repository yang sama, deploy sebagai Node.js Web Service di Render atau 
 
 Lokal: set environment sesuai .env.example lalu jalankan npm start. File .env tidak otomatis dimuat; bila menggunakan Node yang mendukung, jalankan `node --env-file=.env server.mjs`. Jangan commit .env atau storage.
 
-## Update sesuai Excel sumber
-1. Klik Impor Data, pilih .xlsx/.csv/.json.
-2. Untuk Excel sumber, gunakan Sheet1 (58 tagihan). Detail1 hanya subset investasi; Sheet2 adalah rekap dan tidak diimpor sebagai tagihan.
-3. Pilih Tambah/perbarui berdasarkan Submission Number, isi tanggal laporan WIT.
-4. Klik Periksa data, cek nilai total, lalu Terapkan.
-5. Ubah status/pembayaran/catatan/PIC melalui Detail/Edit.
+## Update sesuai Excel terbaru
+Backup JSON terlebih dahulu. Pilih Impor, file templates/Data_Terbaru_61_Tagihan.xlsx, sheet Template_Import_Kosong. Isi waktu laporan WIT, pilih Ganti seluruh register untuk menyamakan tepat 61 baris sumber, Periksa lalu Terapkan. Ada 6 ID baru dan 3 ID lama tidak ada pada file terbaru. Mode tambah/perbarui akan mempertahankan 3 ID tersebut sehingga menjadi 64 tagihan. Mode ganti mengikuti seluruh isi file termasuk catatan; cadangkan catatan manual sebelumnya.
 
-Jangan menjumlahkan Sheet1 dengan Detail1: akan menggandakan investasi. Mode Ganti seluruh data menghapus register yang tidak ada di impor; ekspor JSON dahulu.
+Upload repository baru tidak otomatis menimpa data tersimpan pada browser/server. Lakukan impor untuk instalasi lama.
 
 ## Template
-- templates/Template_Import_Kosong.csv: header siap isi; buka Excel, isi mulai baris kedua, simpan CSV UTF-8.
-- templates/Contoh_Import_58_Tagihan.csv: contoh lengkap sesuai data sumber, termasuk kolom catatan tambahan.
-- templates/Template_Penyerapan_Anggaran_Distribusi.xlsx: salinan struktur Excel asli berikut contoh data, bukan template kosong. Edit Sheet1, pertahankan ID yang sama untuk update.
-- templates/Contoh_Data_Sumber.xlsx: Excel sumber asli untuk rekonsiliasi.
+Template_Import_Kosong.csv berisi header kosong; Contoh_Import_61_Tagihan.csv berisi contoh terbaru. Template_Penyerapan_Anggaran_Distribusi.xlsx, Contoh_Data_Sumber.xlsx dan Data_Terbaru_61_Tagihan.xlsx adalah salinan workbook terbaru pengguna, satu sheet Template_Import_Kosong, berisi 61 data.
 
-Kolom 15 pada sumber kosong judulnya; aplikasi menamainya Currency (IDR). Jumlah Tagihan Sesudah PPN diisi rupiah bulat tanpa formula error. Submission Number harus unik; tanggal gunakan YYYY-MM-DD atau tanggal Excel. Vendor, Work Definition, jenis transaksi dan status wajib diisi. Nilai kosong tidak dianggap tagihan nol secara otomatis.
-
-Jenis: BBM (Transportir-Surveyor BBM); Investasi; Tagihan Operasional.
-Status: Persetujuan User Sedang Didraf; Persetujuan User Sudah Disetujui; Dokumen Tagihan Sudah Disubmit; Tagihan sudah Diverifikasi di Keuangan Pusat; Pembayaran Lunas.
-
-Grafik batang/donut, filter, ringkasan pivot, monitor pembayaran, edit catatan, riwayat 100 update, ekspor CSV/JSON, zoom 50–150%, mode paparan panah keyboard, cetak/PDF tersedia. Gunakan Chrome/Edge terbaru untuk impor XLSX.
+Submission Number unik, nilai rupiah bulat nonnegatif, Currency IDR, tanggal Excel atau YYYY-MM-DD. Pertahankan nama kolom dan jenis/status. Status baru Persetujuan User Sudah Diverifikasi didukung terpisah. Kolom Analisa, Evaluasi, Rencana Aksi, PIC dan Target Tindak Lanjut opsional.
 
 ## Berkas aplikasi
 index.html tampilan; app.js logika browser dan impor; data.js data awal untuk Pages; seed.json data awal server; server.mjs server Node dengan login dan penyimpanan; api.js validasi/API; template.b64 Excel sumber untuk endpoint template; test.mjs pengujian data dan API.
 
 ## Pengujian
-`npm test` menguji parsing Excel sumber, rekonsiliasi 58 tagihan, subset investasi, CSV, validasi, konflik revisi dan riwayat. Pengujian tidak menggantikan verifikasi disk persisten pada hosting Anda.
+`npm test` menguji parsing Excel sumber, rekonsiliasi 61 tagihan,  CSV, validasi, konflik revisi dan riwayat. Pengujian tidak menggantikan verifikasi disk persisten pada hosting Anda.
+
+## Tampilan versi 2
+Logo Jarkons di kiri dan PLN di kanan disertakan lokal dalam assets. Judul selalu tetap di atas saat main digulir. Tombol −/+ menyembunyikan/menampilkan menu kiri. Tombol ⛶ masuk/keluar fullscreen; Esc keluar fullscreen. Fullscreen mengikuti dukungan dan izin browser.
+
+## Perbaikan header v4
+Logo ditanam langsung di index.html agar tetap muncul pada GitHub Pages meski jalur/folder assets bermasalah. Header responsif, judul freeze, tombol zoom/minimize/fullscreen tetap tersedia. Upload seluruh isi paket untuk versi data dan kode yang konsisten. Data tersimpan lama tidak otomatis diganti.
