@@ -44,3 +44,14 @@ Logo Jarkons di kiri dan PLN di kanan disertakan lokal dalam assets. Judul selal
 
 ## Perbaikan header v4
 Logo ditanam langsung di index.html agar tetap muncul pada GitHub Pages meski jalur/folder assets bermasalah. Header responsif, judul freeze, tombol zoom/minimize/fullscreen tetap tersedia. Upload seluruh isi paket untuk versi data dan kode yang konsisten. Data tersimpan lama tidak otomatis diganti.
+
+## Update otomatis dari link — v5
+Menu Link spreadsheet otomatis > tempel link > pilih GID (opsional), interval dan mode > Uji link & pratinjau > Terapkan & simpan link. Sumber dibaca saat interval berjalan selama halaman terbuka, tanpa menulis balik ke Google Sheets. Perbarui dari link menjalankan pemeriksaan langsung. Hentikan otomatis menonaktifkan interval. Pengaturan tersimpan pada browser/perangkat ini. Tidak ada sinkronisasi server ketika dashboard ditutup. Browser dapat menunda interval pada tab latar belakang.
+
+Gunakan sheet tagihan dengan header template dan tanggal berformat YYYY-MM-DD. Google Sheets: File > Bagikan > Publikasikan ke web, pilih tab data dan format CSV, lalu gunakan link publikasi. Untuk link edit biasa, aplikasi memakai ekspor CSV sesuai gid; akses anonim harus diizinkan. Google dapat memberi jeda sebelum perubahan terpublikasi terbaca. Publikasi dapat membuka data bagi pihak yang memiliki akses link; sesuaikan kebijakan data internal. Sheet privat yang memerlukan OAuth belum didukung. Panduan resmi: https://support.google.com/docs/answer/183965
+
+GitHub Pages memerlukan sumber yang mendukung akses lintas origin/CORS; bila diblokir gunakan CSV terpublikasi atau mode Node.js. Server Node menyediakan proxy hanya ke Google Sheets dengan pemeriksaan tujuan redirect. Link CSV/XLSX selain Google harus berupa URL HTTPS langsung dan mendukung CORS. Tidak ada akses ke file spreadsheet privat lewat login Microsoft/Google.
+
+Mode tambah/perbarui mempertahankan ID yang tidak ada di sumber. Mode Ikuti seluruh data sumber menghapus ID yang tidak ada dalam sumber valid. Kedua mode mempertahankan catatan manual yang kosong di sumber untuk ID yang sama. Sumber error, kosong, HTML/login, duplikasi ID, atau nilai invalid tidak diterapkan. Sinkron memvalidasi penuh sebelum menyimpan dan tidak membuat riwayat baru bila isi tagihan tidak berubah. Cadangkan JSON sebelum memakai mode penggantian.
+
+Waktu sinkron ditampilkan terpisah dari waktu rekap. Atur waktu laporan secara manual sesuai posisi data, bukan waktu saat browser memeriksa link. Pembaruan pada Node tersimpan bersama di server; GitHub Pages menyimpannya pada browser ini.

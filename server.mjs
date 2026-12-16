@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {sheetResponse} from './sheet-source.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -18,7 +19,8 @@ const expected=Buffer.from('Basic '+Buffer.from(user+':'+password).toString('bas
 let queue=Promise.resolve();
 async function handle(req,res){const got=Buffer.from(req.headers.authorization||'');if(got.length!==expected.length||!timingSafeEqual(got,expected)){res.writeHead(401,{'WWW-Authenticate':'Basic realm="Angdist Jayapura"'});res.end('Login diperlukan');return}
  const pathname=new URL(req.url,'http://localhost').pathname;
- if(pathname==='/assets/logo-jarkons.webp'||pathname==='/assets/logo-pln.png'||pathname==='/app.js'||pathname==='/data.js'||/^\/templates\/[A-Za-z0-9_.-]+$/.test(pathname)){try{const file=path.join(root,pathname.slice(1));const b=await fs.readFile(file);res.writeHead(200,{'Content-Type':pathname.endsWith('.webp')?'image/webp':pathname.endsWith('.png')?'image/png':pathname.endsWith('.js')?'text/javascript;charset=utf-8':pathname.endsWith('.csv')?'text/csv;charset=utf-8':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(b)}catch{res.writeHead(404);res.end()}return}
+ if(pathname==='/api/sheet-source'){try{if(req.method!=='GET'){res.writeHead(405);res.end();return}const link=new URL(req.url,'http://localhost').searchParams.get('url');const body=await sheetResponse(link);res.writeHead(200,{'Content-Type':'text/csv;charset=utf-8','Cache-Control':'no-store'});res.end(body)}catch(e){res.writeHead(400,{'Content-Type':'text/plain;charset=utf-8'});res.end(e.message)}return}
+ if(pathname==='/assets/logo-jarkons.webp'||pathname==='/assets/logo-pln.png'||pathname==='/sync.js'||pathname==='/sheet-link.js'||pathname==='/app.js'||pathname==='/data.js'||/^\/templates\/[A-Za-z0-9_.-]+$/.test(pathname)){try{const file=path.join(root,pathname.slice(1));const b=await fs.readFile(file);res.writeHead(200,{'Content-Type':pathname.endsWith('.webp')?'image/webp':pathname.endsWith('.png')?'image/png':pathname.endsWith('.js')?'text/javascript;charset=utf-8':pathname.endsWith('.csv')?'text/csv;charset=utf-8':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(b)}catch{res.writeHead(404);res.end()}return}
  let parts=[],n=0;for await(const b of req){n+=b.length;if(n>6000000){res.writeHead(413);res.end();return}parts.push(b)}
  const protocol=req.headers['x-forwarded-proto']==='https'?'https':'http';
  const request=new Request(protocol+'://'+req.headers.host+req.url,{method:req.method,headers:req.headers,...(!['GET','HEAD'].includes(req.method)?{body:Buffer.concat(parts)}:{})});

@@ -1,0 +1,34 @@
+const SHEET_CONFIG_KEY='angdist-sheet-sync-v1';
+let sheetConfig=null,sheetTimer=null,sheetBusy=false,sheetPreview=null;
+try{sheetConfig=JSON.parse(localStorage.getItem(SHEET_CONFIG_KEY)||'null')}catch{}
+function syncStatus(t){$('sheetSyncStatus').textContent=t}
+function readSheetConfig(){return {url:$('sheetUrl').value.trim(),gid:$('sheetGid').value.trim(),sheet:$('sheetTab').value.trim(),minutes:Number($('sheetInterval').value),mode:$('sheetMode').value,enabled:$('sheetAuto').checked}}
+function scheduleSheet(){clearInterval(sheetTimer);if(sheetConfig?.enabled)sheetTimer=setInterval(()=>{if(loaded&&!document.querySelector('dialog[open]'))refreshSheet(false).catch(()=>{})},sheetConfig.minutes*60000)}
+function validateSheetConfig(c){SheetLink.normalize(c.url,c.gid);if(![1,5,10,15,30,60].includes(c.minutes))throw Error('Pilih interval yang tersedia.');if(!['upsert','replace'].includes(c.mode))throw Error('Mode pembaruan tidak valid.');return c}
+function mergeSheet(records,config){const next=structuredClone(db),old=new Map(db.records.map(r=>[r.id,r]));
+ const merged=records.map(r=>{const x={...r};for(const k of ['analysis','evaluation','action','pic','due'])if(!x[k])x[k]=old.get(r.id)?.[k]||'';return x});
+ if(config.mode==='replace')next.records=merged;else{const m=new Map(db.records.map(r=>[r.id,r]));for(const r of merged)m.set(r.id,r);next.records=[...m.values()]}
+ validateRecords(next.records);next.source='Spreadsheet online';return next;
+}
+async function getSheetRows(c){const url=SheetLink.normalize(c.url,c.gid);let response;
+ try{response=await fetch(!localMode&&new URL(url).hostname==='docs.google.com'?'/api/sheet-source?url='+encodeURIComponent(url):url,{cache:'no-store',...((!localMode&&new URL(url).hostname==='docs.google.com')?{}:{credentials:'omit'}),signal:AbortSignal.timeout(25000)})}catch{throw Error('Link tidak dapat diakses. Periksa akses file dan CORS. Coba link CSV terpublikasi atau hosting Node.js.');}
+ if(!response.ok)throw Error('Sumber menolak akses (HTTP '+response.status+'). Pastikan sheet bisa dibaca tanpa login.');
+ if(Number(response.headers.get('content-length')||0)>10000000)throw Error('Ukuran sumber melebihi 10 MB.');
+ const reader=response.body.getReader();let chunks=[],size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>10000000){await reader.cancel();throw Error('Ukuran sumber melebihi 10 MB.')}chunks.push(value)}const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
+ if(/\.xlsx(?:\?|$)/i.test(url)||response.headers.get('content-type')?.includes('spreadsheetml')){const sheets=await readXlsx(bytes.buffer);const name=c.sheet||(Object.keys(sheets).includes('Template_Import_Kosong')?'Template_Import_Kosong':Object.keys(sheets).includes('Sheet1')?'Sheet1':Object.keys(sheets)[0]);if(!sheets[name])throw Error('Nama sheet XLSX tidak ditemukan: '+name);return rowsToRecords(sheets[name]);}
+ const text=new TextDecoder().decode(bytes);if(/^\s*(?:<!doctype|<html)/i.test(text))throw Error('Link mengembalikan halaman HTML/login. Gunakan link unduh CSV yang bisa diakses.');return rowsToRecords(parseCSV(text));
+}
+async function refreshSheet(manual=false){if(!sheetConfig)throw Error('Atur link spreadsheet terlebih dahulu.');if(sheetBusy||!loaded)return;sheetBusy=true;syncStatus('Mengambil data spreadsheet…');try{
+ // Muat revisi server terbaru sebelum menggabungkan agar perubahan sesi lain tidak tertimpa.
+ if(!localMode){const current=await dataRequest();db=current.data;revision=current.revision;}
+ const rows=await getSheetRows(sheetConfig),next=mergeSheet(rows,sheetConfig);
+ if(JSON.stringify(next.records)!==JSON.stringify(db.records)){await save(next,'Sinkron spreadsheet / '+sheetConfig.mode);render()}
+ const at=new Date().toLocaleString('id-ID',{timeZone:'Asia/Jayapura'});syncStatus('Sinkron berhasil: '+rows.length+' baris • '+at+' WIT');if(manual)toast('Data spreadsheet berhasil diperbarui.');
+ }catch(e){syncStatus('Gagal sinkron: '+e.message);if(manual)toast(e.message);throw e}finally{sheetBusy=false}}
+$('sheetSettingsBtn').onclick=()=>{const c=sheetConfig||{url:'',gid:'',sheet:'',minutes:5,mode:'upsert',enabled:false};$('sheetUrl').value=c.url;$('sheetGid').value=c.gid;$('sheetTab').value=c.sheet;$('sheetInterval').value=c.minutes;$('sheetMode').value=c.mode;$('sheetAuto').checked=c.enabled;$('sheetPreview').textContent='';sheetPreview=null;$('sheetApply').disabled=true;$('sheetDialog').showModal()};
+for(const id of ['sheetUrl','sheetGid','sheetTab','sheetInterval','sheetMode','sheetAuto'])$(id).addEventListener('input',()=>{sheetPreview=null;$('sheetApply').disabled=true});
+$('sheetTest').onclick=async()=>{const button=$('sheetTest');button.disabled=true;$('sheetApply').disabled=true;try{const c=validateSheetConfig(readSheetConfig()),rows=await getSheetRows(c),next=mergeSheet(rows,c),s=stats(next.records);sheetPreview={config:c,rows};$('sheetPreview').textContent='Sumber valid: '+rows.length+' tagihan. Setelah pembaruan: '+s.count+' tagihan, '+rp(s.total)+'. '+(c.mode==='replace'?'ID yang tidak ada di sumber akan dihapus. ':'ID lama yang tidak ada di sumber tetap disimpan. ')+'Catatan manual yang kosong di sumber dipertahankan. Waktu rekap tetap mengikuti pengaturan laporan.';$('sheetApply').disabled=false}catch(e){sheetPreview=null;$('sheetPreview').textContent=e.message}finally{button.disabled=false}};
+$('sheetApply').onclick=async()=>{if(!sheetPreview)return;$('sheetApply').disabled=true;try{const c=sheetPreview.config;if(!localMode){const current=await dataRequest();db=current.data;revision=current.revision}const next=mergeSheet(sheetPreview.rows,c);await save(next,'Hubungkan spreadsheet / '+c.mode);sheetConfig=c;localStorage.setItem(SHEET_CONFIG_KEY,JSON.stringify(c));scheduleSheet();$('sheetDialog').close();render();syncStatus('Link terhubung. '+(c.enabled?'Otomatis setiap '+c.minutes+' menit selama dashboard terbuka.':'Pembaruan otomatis nonaktif.'));toast('Link dan data tersimpan.')}catch(e){toast(e.message);$('sheetApply').disabled=false}};
+$('sheetRefresh').onclick=()=>refreshSheet(true).catch(()=>{});
+$('sheetStop').onclick=()=>{if(sheetConfig){sheetConfig.enabled=false;localStorage.setItem(SHEET_CONFIG_KEY,JSON.stringify(sheetConfig))}clearInterval(sheetTimer);$('sheetAuto').checked=false;syncStatus('Pembaruan otomatis dihentikan.');toast('Pembaruan otomatis dihentikan.')};
+if(sheetConfig){try{validateSheetConfig(sheetConfig);scheduleSheet();syncStatus(sheetConfig.enabled?'Otomatis aktif setiap '+sheetConfig.minutes+' menit saat dashboard terbuka.':'Link tersimpan, otomatis nonaktif.');setTimeout(()=>{if(sheetConfig.enabled&&loaded&&!document.querySelector('dialog[open]'))refreshSheet(false).catch(()=>{})},1500)}catch{sheetConfig=null;syncStatus('Pengaturan link perlu diperiksa.')}}
