@@ -1,0 +1,13 @@
+{
+  "name": "angdist-up3-jayapura",
+  "version": "1.6.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test.mjs && node test-sync.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
